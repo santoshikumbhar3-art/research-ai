@@ -1,0 +1,16 @@
+# Local development stack (no AWS needed). Backend runs in RIP_MODE=local. NOT verified here: Docker was unavailable in the authoring sandbox.
+services:
+  backend:
+    build: ./backend
+    environment:
+      RIP_MODE: local
+      RIP_AUTH_MODE: local
+      RIP_DATA_DIR: /data
+    volumes: ["ripdata:/data"]
+    user: "0:0"
+  frontend:
+    build: ./frontend
+    ports: ["8080:80"]
+    depends_on: [backend]
+volumes:
+  ripdata:

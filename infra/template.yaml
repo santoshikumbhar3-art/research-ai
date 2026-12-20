@@ -1,0 +1,226 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  AI Research Intelligence Platform - documents bucket, S3 Vectors index, Cognito, least-privilege role,
+  optional App Runner backend, static-site hosting, budget alert. NOT YET DEPLOYED BY ANYONE - review costs first.
+
+Parameters:
+  ProjectName: { Type: String, Default: rip, AllowedPattern: "^[a-z0-9-]{3,20}$" }
+  EmbeddingDimension: { Type: Number, Default: 1024, AllowedValues: [256, 512, 1024], Description: Must match RIP_EMBED_DIM }
+  EmbeddingModelId: { Type: String, Default: amazon.titan-embed-text-v2:0 }
+  LlmFoundationModelId: { Type: String, Default: amazon.nova-lite-v1:0, Description: Foundation model behind the inference profile; verify access in your region }
+  LlmModelId: { Type: String, Default: apac.amazon.nova-lite-v1:0, Description: Value for RIP_LLM_MODEL_ID (model or inference profile id) }
+  BackendImageUri: { Type: String, Default: "", Description: "ECR image URI. Leave empty on the first deploy; push the image, then update the stack with the URI to create the App Runner service." }
+  BudgetLimitUsd: { Type: Number, Default: 20, Description: Monthly cost budget in USD }
+  BudgetAlertEmail: { Type: String, Description: Email that receives budget alerts }
+
+Conditions:
+  DeployService: !Not [!Equals [!Ref BackendImageUri, ""]]
+
+Resources:
+  DocumentsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      VersioningConfiguration: { Status: Enabled }
+  DocumentsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DocumentsBucket
+      PolicyDocument:
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt DocumentsBucket.Arn, !Sub "${DocumentsBucket.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+
+  VectorBucket:
+    Type: AWS::S3Vectors::VectorBucket
+    Properties:
+      VectorBucketName: !Sub "${ProjectName}-vectors-${AWS::AccountId}-${AWS::Region}"
+  VectorIndex:
+    Type: AWS::S3Vectors::Index
+    Properties:
+      VectorBucketName: !Ref VectorBucket
+      IndexName: chunks
+      DataType: float32
+      Dimension: !Ref EmbeddingDimension
+      DistanceMetric: cosine
+      MetadataConfiguration:
+        NonFilterableMetadataKeys: [text]
+
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "${ProjectName}-users"
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }
+      AutoVerifiedAttributes: [email]
+      UsernameAttributes: [email]
+      Policies:
+        PasswordPolicy: { MinimumLength: 12, RequireLowercase: true, RequireUppercase: true, RequireNumbers: true, RequireSymbols: true }
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+      AccessTokenValidity: 60
+      TokenValidityUnits: { AccessToken: minutes }
+
+  AppLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/${ProjectName}/backend"
+      RetentionInDays: 30
+
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement:
+          - { Effect: Allow, Principal: { Service: tasks.apprunner.amazonaws.com }, Action: "sts:AssumeRole" }
+      Policies:
+        - PolicyName: app-access
+          PolicyDocument:
+            Statement:
+              - Sid: DocumentObjects
+                Effect: Allow
+                Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
+                Resource: !Sub "${DocumentsBucket.Arn}/users/*"
+              - Sid: VectorIndex
+                Effect: Allow
+                Action: [s3vectors:PutVectors, s3vectors:QueryVectors, s3vectors:GetVectors, s3vectors:DeleteVectors]
+                Resource: !GetAtt VectorIndex.IndexArn
+              - Sid: InvokeModels
+                Effect: Allow
+                Action: [bedrock:InvokeModel]
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${EmbeddingModelId}"
+                  - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/${LlmFoundationModelId}"
+                  - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${LlmModelId}"
+  EcrAccessRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement:
+          - { Effect: Allow, Principal: { Service: build.apprunner.amazonaws.com }, Action: "sts:AssumeRole" }
+      ManagedPolicyArns: ["arn:aws:iam::aws:policy/service-role/AWSAppRunnerServicePolicyForECRAccess"]
+
+  Repository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: !Sub "${ProjectName}-backend"
+      ImageScanningConfiguration: { ScanOnPush: true }
+
+  BackendService:
+    Type: AWS::AppRunner::Service
+    Condition: DeployService
+    Properties:
+      ServiceName: !Sub "${ProjectName}-backend"
+      SourceConfiguration:
+        AuthenticationConfiguration: { AccessRoleArn: !GetAtt EcrAccessRole.Arn }
+        AutoDeploymentsEnabled: false
+        ImageRepository:
+          ImageRepositoryType: ECR
+          ImageIdentifier: !Ref BackendImageUri
+          ImageConfiguration:
+            Port: "8000"
+            RuntimeEnvironmentVariables:
+              - { Name: RIP_MODE, Value: aws }
+              - { Name: RIP_AUTH_MODE, Value: cognito }
+              - { Name: RIP_AWS_REGION, Value: !Ref "AWS::Region" }
+              - { Name: RIP_S3_BUCKET, Value: !Ref DocumentsBucket }
+              - { Name: RIP_S3_VECTOR_BUCKET, Value: !Ref VectorBucket }
+              - { Name: RIP_S3_VECTOR_INDEX, Value: chunks }
+              - { Name: RIP_EMBED_MODEL_ID, Value: !Ref EmbeddingModelId }
+              - { Name: RIP_EMBED_DIM, Value: !Ref EmbeddingDimension }
+              - { Name: RIP_LLM_MODEL_ID, Value: !Ref LlmModelId }
+              - { Name: RIP_COGNITO_USER_POOL_ID, Value: !Ref UserPool }
+              - { Name: RIP_COGNITO_CLIENT_ID, Value: !Ref UserPoolClient }
+              - { Name: RIP_DATA_DIR, Value: /tmp/rip }
+              - { Name: RIP_CORS_ORIGINS, Value: !Sub "https://${FrontendDistribution.DomainName}" }
+      InstanceConfiguration:
+        Cpu: "1024"
+        Memory: "2048"
+        InstanceRoleArn: !GetAtt InstanceRole.Arn
+      HealthCheckConfiguration: { Protocol: HTTP, Path: /api/health }
+
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+  FrontendOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${ProjectName}-frontend-oac"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  FrontendDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        HttpVersion: http2
+        CustomErrorResponses:
+          - { ErrorCode: 403, ResponseCode: 200, ResponsePagePath: /index.html }
+          - { ErrorCode: 404, ResponseCode: 200, ResponsePagePath: /index.html }
+        Origins:
+          - Id: site
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt FrontendOAC.Id
+            S3OriginConfig: { OriginAccessIdentity: "" }
+        DefaultCacheBehavior:
+          TargetOriginId: site
+          ViewerProtocolPolicy: redirect-to-https
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          Compress: true
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: "s3:GetObject"
+            Resource: !Sub "${FrontendBucket.Arn}/*"
+            Condition: { StringEquals: { "AWS:SourceArn": !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}" } }
+
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub "${ProjectName}-monthly"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref BudgetLimitUsd, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetAlertEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetAlertEmail }]
+
+Outputs:
+  DocumentsBucketName: { Value: !Ref DocumentsBucket }
+  VectorBucketName: { Value: !Ref VectorBucket }
+  UserPoolId: { Value: !Ref UserPool }
+  UserPoolClientId: { Value: !Ref UserPoolClient }
+  EcrRepositoryUri: { Value: !GetAtt Repository.RepositoryUri }
+  FrontendBucketName: { Value: !Ref FrontendBucket }
+  FrontendUrl: { Value: !Sub "https://${FrontendDistribution.DomainName}" }
+  BackendUrl:
+    Condition: DeployService
+    Value: !Sub "https://${BackendService.ServiceUrl}"

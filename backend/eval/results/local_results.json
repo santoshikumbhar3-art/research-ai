@@ -1,0 +1,385 @@
+{
+  "meta": {
+    "mode": "local",
+    "date_utc": "2026-12-19T12:09:27+00:00",
+    "python": "3.12.3",
+    "embedder": "HashingEmbedder",
+    "llm": "LocalExtractiveLLM",
+    "rerank": true,
+    "min_score": 0.25,
+    "top_k": 5,
+    "chunk_size": 900,
+    "documents": 5,
+    "pages": 15,
+    "in_scope_questions": 17,
+    "out_of_scope_questions": 4,
+    "ingest_seconds_total": 0.123
+  },
+  "retrieval": {
+    "recall@1": 1.0,
+    "recall@3": 1.0,
+    "recall@5": 1.0,
+    "precision@1": 1.0,
+    "precision@3": 0.3333,
+    "precision@5": 0.2,
+    "mrr": 1.0
+  },
+  "generation": {
+    "faithfulness_proxy_mean": 1.0,
+    "answer_relevance_proxy_mean": 0.375,
+    "answered_in_scope": 17,
+    "citation_correct_rate": 1.0,
+    "false_refusal_rate": 0.0,
+    "out_of_scope_refusal_rate": 1.0
+  },
+  "latency_ms": {
+    "retrieval_mean": 2.092,
+    "retrieval_p95": 2.488,
+    "response_mean": 4.004,
+    "response_p95": 5.052
+  },
+  "per_question": [
+    {
+      "question": "Why is Transformer training faster than recurrent networks on GPUs?",
+      "expected": [
+        "transformers.pdf",
+        1
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "transformers.pdf",
+          1
+        ],
+        [
+          "diffusion.pdf",
+          1
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "Why do Transformers need positional encodings?",
+      "expected": [
+        "transformers.pdf",
+        1
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "transformers.pdf",
+          1
+        ],
+        [
+          "federated.pdf",
+          3
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "What does each attention head do and how are head outputs combined?",
+      "expected": [
+        "transformers.pdf",
+        2
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "transformers.pdf",
+          2
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "How does fine-tuning adapt a pretrained model to sentiment tasks?",
+      "expected": [
+        "transformers.pdf",
+        3
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "transformers.pdf",
+          3
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "How does retrieval-augmented generation reduce hallucination?",
+      "expected": [
+        "rag.pdf",
+        1
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "rag.pdf",
+          1
+        ],
+        [
+          "diffusion.pdf",
+          3
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "What happens when document chunks are too large or too small?",
+      "expected": [
+        "rag.pdf",
+        2
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "rag.pdf",
+          2
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "Why use overlap between neighbouring chunks?",
+      "expected": [
+        "rag.pdf",
+        2
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "rag.pdf",
+          2
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "How does hybrid search find rare product codes?",
+      "expected": [
+        "rag.pdf",
+        3
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "rag.pdf",
+          3
+        ],
+        [
+          "vectordb.pdf",
+          1
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "What is HNSW and how does it find neighbours?",
+      "expected": [
+        "vectordb.pdf",
+        1
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "vectordb.pdf",
+          1
+        ],
+        [
+          "rag.pdf",
+          1
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "What does cosine similarity ignore?",
+      "expected": [
+        "vectordb.pdf",
+        2
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "vectordb.pdf",
+          2
+        ],
+        [
+          "vectordb.pdf",
+          3
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "Why is metadata filtering essential for multi-tenant systems?",
+      "expected": [
+        "vectordb.pdf",
+        3
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "vectordb.pdf",
+          3
+        ],
+        [
+          "federated.pdf",
+          3
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "How are images generated starting from pure noise in diffusion models?",
+      "expected": [
+        "diffusion.pdf",
+        1
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "diffusion.pdf",
+          1
+        ],
+        [
+          "federated.pdf",
+          2
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "Why is latent diffusion cheaper than pixel-space diffusion?",
+      "expected": [
+        "diffusion.pdf",
+        2
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "diffusion.pdf",
+          2
+        ],
+        [
+          "diffusion.pdf",
+          1
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "What effect does a higher classifier-free guidance scale have?",
+      "expected": [
+        "diffusion.pdf",
+        3
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "diffusion.pdf",
+          3
+        ],
+        [
+          "federated.pdf",
+          3
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "What does a device send to the server in federated learning?",
+      "expected": [
+        "federated.pdf",
+        1
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "federated.pdf",
+          1
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "What is the trade-off of a smaller privacy budget in differential privacy?",
+      "expected": [
+        "federated.pdf",
+        2
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "federated.pdf",
+          2
+        ],
+        [
+          "diffusion.pdf",
+          2
+        ]
+      ],
+      "citation_correct": true
+    },
+    {
+      "question": "How can communication cost be reduced in federated systems?",
+      "expected": [
+        "federated.pdf",
+        3
+      ],
+      "first_relevant_rank": 1,
+      "supported": true,
+      "cited": [
+        [
+          "federated.pdf",
+          3
+        ],
+        [
+          "federated.pdf",
+          1
+        ],
+        [
+          "rag.pdf",
+          1
+        ]
+      ],
+      "citation_correct": true
+    }
+  ],
+  "out_of_scope": [
+    {
+      "question": "Who won the 2010 FIFA World Cup?",
+      "refused": true
+    },
+    {
+      "question": "What is the boiling point of tungsten?",
+      "refused": true
+    },
+    {
+      "question": "How do I bake sourdough bread?",
+      "refused": true
+    },
+    {
+      "question": "What is the capital of Australia?",
+      "refused": true
+    }
+  ]
+}
